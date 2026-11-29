@@ -1,4 +1,3 @@
-
 package com.sofbecxshield.softbecx.service;
 
 import com.sofbecxshield.softbecx.dto.UsuarioRegistroDTO;
@@ -24,6 +23,15 @@ public class UsuarioService {
         this.passwordEncoder = passwordEncoder;
     }
 
+    private String normalizarCorreo(String correo) {
+        if (correo == null || correo.isBlank()) {
+            throw new IllegalArgumentException(
+                    "El correo electronico es obligatorio.");
+        }
+
+        return correo.trim().toLowerCase();
+    }
+
     public List<UsuarioRespuestaDTO> listarUsuarios() {
         return usuarioRepository.findAll()
                 .stream()
@@ -41,18 +49,22 @@ public class UsuarioService {
     public UsuarioRespuestaDTO guardarUsuario(
             UsuarioRegistroDTO datos) {
 
+        String correo = normalizarCorreo(datos.getCorreo());
+
+        if (usuarioRepository.existsByCorreo(correo)) {
+            throw new IllegalArgumentException(
+                    "El correo electronico ya esta registrado.");
+        }
+
         Usuario usuario = new Usuario();
 
-        usuario.setNombre(datos.getNombre());
-        usuario.setApellido(datos.getApellido());
-        usuario.setCorreo(datos.getCorreo());
+        usuario.setNombre(datos.getNombre().trim());
+        usuario.setApellido(datos.getApellido().trim());
+        usuario.setCorreo(correo);
+        usuario.setPasswordHash(
+                passwordEncoder.encode(datos.getPassword()));
 
-        String passwordHash =
-                passwordEncoder.encode(datos.getPassword());
-
-        usuario.setPasswordHash(passwordHash);
-
-        usuario.setRol("USUARIO");
+        usuario.setRol("CLIENTE");
         usuario.setEstado((byte) 1);
 
         Usuario usuarioGuardado =
@@ -67,25 +79,39 @@ public class UsuarioService {
         Optional<Usuario> usuarioExistente =
                 usuarioRepository.findById(id);
 
-        if (usuarioExistente.isPresent()) {
-
-            Usuario usuarioActual = usuarioExistente.get();
-
-            usuarioActual.setNombre(datos.getNombre());
-            usuarioActual.setApellido(datos.getApellido());
-            usuarioActual.setCorreo(datos.getCorreo());
-            usuarioActual.setEstado(datos.getEstado());
-
-            Usuario usuarioActualizado =
-                    usuarioRepository.save(usuarioActual);
-
-            return new UsuarioRespuestaDTO(usuarioActualizado);
+        if (usuarioExistente.isEmpty()) {
+            return null;
         }
 
-        return null;
+        Usuario usuarioActual = usuarioExistente.get();
+        String correo = normalizarCorreo(datos.getCorreo());
+
+        Optional<Usuario> usuarioConCorreo =
+                usuarioRepository.findByCorreo(correo);
+
+        if (usuarioConCorreo.isPresent()
+                && !usuarioConCorreo.get().getIdUsuario().equals(id)) {
+            throw new IllegalArgumentException(
+                    "El correo electronico ya pertenece a otro usuario.");
+        }
+
+        usuarioActual.setNombre(datos.getNombre().trim());
+        usuarioActual.setApellido(datos.getApellido().trim());
+        usuarioActual.setCorreo(correo);
+        usuarioActual.setEstado(datos.getEstado());
+
+        Usuario usuarioActualizado =
+                usuarioRepository.save(usuarioActual);
+
+        return new UsuarioRespuestaDTO(usuarioActualizado);
     }
 
     public void eliminarUsuario(Integer id) {
+        if (!usuarioRepository.existsById(id)) {
+            throw new IllegalArgumentException(
+                    "No existe el usuario con ID: " + id);
+        }
+
         usuarioRepository.deleteById(id);
     }
 }

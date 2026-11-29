@@ -10,6 +10,8 @@ import jakarta.validation.ConstraintViolationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -37,7 +39,7 @@ public class GlobalExceptionHandler {
                 Map.of(
                         "fecha", LocalDateTime.now(),
                         "estado", 400,
-                        "error", "Error de validación",
+                        "error", "Error de validacion",
                         "mensaje", "Uno o varios campos contienen datos incorrectos.",
                         "detalles", detalles
                 )
@@ -57,7 +59,7 @@ public class GlobalExceptionHandler {
                 Map.of(
                         "fecha", LocalDateTime.now(),
                         "estado", 400,
-                        "error", "Error de validación",
+                        "error", "Error de validacion",
                         "mensaje", "Uno o varios campos contienen datos incorrectos.",
                         "detalles", detalles
                 )
@@ -103,11 +105,38 @@ public class GlobalExceptionHandler {
                         "fecha", LocalDateTime.now(),
                         "estado", 409,
                         "error", "Conflicto con los datos",
-                        "mensaje", "No se pudo completar la operación por una restricción de la base de datos."
+                        "mensaje", "No se pudo completar la operacion por una restriccion de la base de datos."
                 )
         );
     }
 
+
+    @ExceptionHandler(BadCredentialsException.class)
+    public ResponseEntity<Map<String, Object>> manejarCredencialesInvalidas(
+            BadCredentialsException excepcion) {
+
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(
+                Map.of(
+                        "fecha", LocalDateTime.now(),
+                        "estado", 401,
+                        "error", "No autorizado",
+                        "mensaje", "Credenciales invalidas o cuenta inactiva."
+                )
+        );
+    }
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<Map<String, Object>> manejarAccesoProhibido(
+            AccessDeniedException excepcion) {
+
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(
+                Map.of(
+                        "fecha", LocalDateTime.now(),
+                        "estado", 403,
+                        "error", "Acceso prohibido",
+                        "mensaje", "No tienes permisos para realizar esta operacion."
+                )
+        );
+    }
     @ExceptionHandler(Exception.class)
     public ResponseEntity<Map<String, Object>> manejarErrorGeneral(
             Exception excepcion) {
@@ -119,7 +148,7 @@ public class GlobalExceptionHandler {
                         "fecha", LocalDateTime.now(),
                         "estado", 500,
                         "error", "Error interno del servidor",
-                        "mensaje", "Ocurrió un error inesperado al procesar la solicitud."
+                        "mensaje", "Ocurrio un error inesperado al procesar la solicitud."
                 )
         );
     }

@@ -5,6 +5,7 @@ import com.sofbecxshield.softbecx.dto.UsuarioRegistroDTO;
 import com.sofbecxshield.softbecx.dto.UsuarioRespuestaDTO;
 import com.sofbecxshield.softbecx.service.UsuarioService;
 import java.util.List;
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -35,7 +36,7 @@ public class UsuarioController {
 
     @PostMapping
     public ResponseEntity<UsuarioRespuestaDTO> registrarUsuario(
-            @RequestBody UsuarioRegistroDTO datos) {
+            @Valid @RequestBody UsuarioRegistroDTO datos) {
 
         UsuarioRespuestaDTO nuevoUsuario =
                 usuarioService.guardarUsuario(datos);

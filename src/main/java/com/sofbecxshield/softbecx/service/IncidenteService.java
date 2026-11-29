@@ -1,12 +1,17 @@
-
 package com.sofbecxshield.softbecx.service;
 
 import com.sofbecxshield.softbecx.model.Incidente;
 import com.sofbecxshield.softbecx.model.Usuario;
 import com.sofbecxshield.softbecx.repository.IncidenteRepository;
 import com.sofbecxshield.softbecx.repository.UsuarioRepository;
+
 import java.util.List;
 import java.util.Optional;
+
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -27,32 +32,91 @@ public class IncidenteService {
         this.analisisRiesgoService = analisisRiesgoService;
     }
 
+    private Jwt obtenerTokenAutenticado() {
+
+        Authentication autenticacion =
+                SecurityContextHolder.getContext().getAuthentication();
+
+        if (autenticacion == null
+                || !(autenticacion.getPrincipal() instanceof Jwt jwt)) {
+            throw new AccessDeniedException(
+                    "No se pudo identificar al usuario autenticado.");
+        }
+
+        return jwt;
+    }
+
+    private Integer obtenerIdUsuarioAutenticado() {
+
+        Object idUsuario = obtenerTokenAutenticado()
+                .getClaims().get("userId");
+
+        if (!(idUsuario instanceof Number)) {
+            throw new AccessDeniedException(
+                    "El token no contiene un identificador de usuario válido.");
+        }
+
+        return ((Number) idUsuario).intValue();
+    }
+
+    private boolean esAdministrador() {
+
+        String rol = obtenerTokenAutenticado().getClaimAsString("rol");
+
+        return "ADMIN".equals(rol);
+    }
+
+    private Usuario obtenerUsuarioPorId(Integer idUsuario) {
+
+        return usuarioRepository.findById(idUsuario)
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "No existe el usuario solicitado."));
+    }
+
     public List<Incidente> listarIncidentes() {
-        return incidenteRepository.findAll();
+
+        if (esAdministrador()) {
+            return incidenteRepository.findAll();
+        }
+
+        return incidenteRepository.findAllByUsuario_IdUsuario(
+                obtenerIdUsuarioAutenticado());
     }
 
     public Optional<Incidente> buscarIncidentePorId(Integer id) {
-        return incidenteRepository.findById(id);
+
+        if (esAdministrador()) {
+            return incidenteRepository.findById(id);
+        }
+
+        return incidenteRepository.findByIdIncidenteAndUsuario_IdUsuario(
+                id, obtenerIdUsuarioAutenticado());
     }
 
     @Transactional
     public Incidente guardarIncidente(Incidente incidente) {
 
-        if (incidente.getUsuario() != null) {
+        if (esAdministrador()) {
 
-            Integer idUsuario =
-                    incidente.getUsuario().getIdUsuario();
+            if (incidente.getUsuario() != null) {
 
-            if (idUsuario == null) {
-                throw new IllegalArgumentException(
-                        "El usuario debe tener un identificador.");
+                Integer idUsuario =
+                        incidente.getUsuario().getIdUsuario();
+
+                if (idUsuario == null) {
+                    throw new IllegalArgumentException(
+                            "El usuario debe tener un identificador.");
+                }
+
+                incidente.setUsuario(obtenerUsuarioPorId(idUsuario));
             }
 
-            Usuario usuario = usuarioRepository.findById(idUsuario)
-                    .orElseThrow(() -> new IllegalArgumentException(
-                            "No existe el usuario con ID: " + idUsuario));
+        } else {
 
-            incidente.setUsuario(usuario);
+            Usuario usuarioAutenticado = obtenerUsuarioPorId(
+                    obtenerIdUsuarioAutenticado());
+
+            incidente.setUsuario(usuarioAutenticado);
         }
 
         Incidente incidenteGuardado =
@@ -64,21 +128,26 @@ public class IncidenteService {
         return incidenteGuardado;
     }
 
+    @Transactional
     public Incidente actualizarIncidente(
             Integer id, Incidente incidente) {
 
         Optional<Incidente> incidenteExistente =
-                incidenteRepository.findById(id);
+                buscarIncidentePorId(id);
 
-        if (incidenteExistente.isPresent()) {
+        if (incidenteExistente.isEmpty()) {
+            return null;
+        }
 
-            Incidente incidenteActual = incidenteExistente.get();
+        Incidente incidenteActual = incidenteExistente.get();
 
-            incidenteActual.setTitulo(incidente.getTitulo());
-            incidenteActual.setDescripcion(incidente.getDescripcion());
-            incidenteActual.setTipoIncidente(incidente.getTipoIncidente());
-            incidenteActual.setOrigen(incidente.getOrigen());
-            incidenteActual.setEstado(incidente.getEstado());
+        incidenteActual.setTitulo(incidente.getTitulo());
+        incidenteActual.setDescripcion(incidente.getDescripcion());
+        incidenteActual.setTipoIncidente(incidente.getTipoIncidente());
+        incidenteActual.setOrigen(incidente.getOrigen());
+        incidenteActual.setEstado(incidente.getEstado());
+
+        if (esAdministrador()) {
 
             if (incidente.getUsuario() == null) {
 
@@ -94,24 +163,18 @@ public class IncidenteService {
                             "El usuario debe tener un identificador.");
                 }
 
-                Usuario usuario = usuarioRepository.findById(idUsuario)
-                        .orElseThrow(() -> new IllegalArgumentException(
-                                "No existe el usuario con ID: " + idUsuario));
-
-                incidenteActual.setUsuario(usuario);
+                incidenteActual.setUsuario(
+                        obtenerUsuarioPorId(idUsuario));
             }
-
-            return incidenteRepository.save(incidenteActual);
         }
 
-        return null;
+        return incidenteRepository.save(incidenteActual);
     }
 
     @Transactional
     public boolean eliminarIncidente(Integer id) {
 
-        Optional<Incidente> incidente =
-                incidenteRepository.findById(id);
+        Optional<Incidente> incidente = buscarIncidentePorId(id);
 
         if (incidente.isEmpty()) {
             return false;
