@@ -1,0 +1,9 @@
+﻿
+.git
+.idea
+.mvn
+*.iml
+.env
+.env.*
+target/*
+!target/softbecx-0.0.1-SNAPSHOT.jar

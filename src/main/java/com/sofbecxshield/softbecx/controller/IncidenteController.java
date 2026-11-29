@@ -86,7 +86,13 @@ public class IncidenteController {
             @PathVariable Integer id) {
 
         try {
-            incidenteService.eliminarIncidente(id);
+
+            boolean eliminado =
+                    incidenteService.eliminarIncidente(id);
+
+            if (!eliminado) {
+                return ResponseEntity.notFound().build();
+            }
 
             return ResponseEntity.noContent().build();
 

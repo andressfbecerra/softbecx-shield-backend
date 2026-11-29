@@ -107,7 +107,18 @@ public class IncidenteService {
         return null;
     }
 
-    public void eliminarIncidente(Integer id) {
-        incidenteRepository.deleteById(id);
+    @Transactional
+    public boolean eliminarIncidente(Integer id) {
+
+        Optional<Incidente> incidente =
+                incidenteRepository.findById(id);
+
+        if (incidente.isEmpty()) {
+            return false;
+        }
+
+        incidenteRepository.delete(incidente.get());
+
+        return true;
     }
 }
