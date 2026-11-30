@@ -38,7 +38,14 @@ public class EvidenciaService {
     }
 
     private Integer obtenerIdUsuario() {
-        return obtenerJwt().getClaim("userId");
+        Object idUsuario = obtenerJwt().getClaim("userId");
+
+        if (!(idUsuario instanceof Number)) {
+            throw new AccessDeniedException(
+                    "El identificador del usuario autenticado no es valido.");
+        }
+
+        return ((Number) idUsuario).intValue();
     }
 
     private boolean esAdmin() {
